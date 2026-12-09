@@ -1,37 +1,38 @@
-import { MultisignThree } from "./pleccative.js";
+import { MultisignThree, minusOne, plecOne } from "./pleccative.js";
 
 /*
     Calculator logic
 */
 
+
 function operate(a,b,operator){
-    console.log(`in operate. operator: ${operator}`);
-    console.log(`in operate. a.mag: ${a.mag} a.sign: ${a.sign}`);
-    console.log(`in operate. b.mag: ${b.mag} b.sign: ${b.sign}`)
+
+
     let result;
-    
-    switch (operator) {
-        case "+":
-            result = a.add(b);
-            break;
-        case "-":
-            console.log(`in operate. case -`);
-            result = a.add(new MultisignThree(b.mag,2));
-            break;
-        case "|":
-            console.log(`in operate. case |`);
-            result = a.add(new MultisignThree(b.mag,3));
-            break;
-        case "*":
-            result = a.mul(b);
-            break;
-        case "/":
-            result = a.mul(b.inverse());
-            break;
-        default:
-            break;
-    }
-    console.log(`in operate. result.mag: ${result.mag} result.sign: ${result.sign}`)
+
+    if (operator.length===1) {
+        switch (operator) {
+            case "+":
+                result = a.add(b);
+                break;
+            case "-":
+                result = a.add(minusOne.mul(b));
+                break;
+            case "|":
+                result = a.add(plecOne.mul(b));
+                break;
+            case "*":
+                result = a.mul(b);
+                break;
+            case "/":
+                result = a.mul(b.inverse());
+                break;
+            default:
+                break;
+        }
+        return result
+    } 
+
 
     return result;
 }
@@ -74,9 +75,9 @@ function updateCalculation(input){
         - Right mode: ignore all operator input,
         when digit is entered, add digit to right variable
         - leftDec, rightDec: left or right 
-        - leadingSgn: sign state after init before left(Dec)Sgn
-        - left(Deg)Sgn, right(Dec)Sgn: signed version of left and right
-
+        - initLeftSgn: sign state after init before left(Dec)Sgn
+        - left(Deg)Sgn: signed version of left; no equivalent for right state. sgn is stored in calculator.operator
+        - sign: state triggered from operator via | or -
     */
 
     /*
@@ -94,84 +95,98 @@ function updateCalculation(input){
     */
     
 
-    let newState = '';
     let {state, left, operator, right} = calculator;
     switch (state) {
 
         case 'init':
             if(isDigit(input)){
                 left = input;
-                newState = 'left';
+                state = 'left';
             }   
-            else if (isOperator(input)) {
-                newState = 'left';
-            } 
-            else if(input==='=') {
-                newState = 'left';
-            }
             else if(input==='.') {
                 left = '0' + input;
-                newState = 'leftDec';
+                state = 'leftDec';
             }
             // handling signs
             else if(isSign(input)) {
                 left = input;
-                newState = 'initLeftSgn';
+                state = 'initLeftSgn';
             }
             break;
 
         case 'initLeftSgn':
             if(isDigit(input)){
                 left = left+input;
-                newState = 'leftSgn';
+                state = 'leftSgn';
             }   
-            else if (isOperator(input)) {
-                newState = 'initLeftSgn';
-            } 
-            else if(input==='=') {
-                newState = 'initLeftSgn';
-            }
             else if(input==='.') {
                 left = left + '0' + input;
-                newState = 'leftDecSgn';
+                state = 'leftDecSgn';
             }
             // reassigning the sign
             else if(isSign(input)) {
                 left = input;
-                newState = 'initLeftSgn';
-            }            
+                state = 'initLeftSgn';
+            }       
+            break;
+
+        case 'leftSgn':
+            if(isDigit(input)){
+                left = left+input;
+                state = 'leftSgn';
+            }   
+            else if (isOperator(input)) {
+                operator = input;
+                state = 'operator';
+            } 
+            else if(input==='.'){
+                left = left + input;
+                state = 'leftDecSgn';
+            }
+            break;
+
+        case 'leftDecSgn':
+            if(isDigit(input)){
+                left = left+input;
+                state = 'leftDecSgn';
+            }   
+            else if (isOperator(input)) {
+                operator = input;
+                state = 'operator';
+            } 
+            break;
 
         case 'result':
             if(isDigit(input)){
-                newState = 'result';
+                state = 'result';
             }
             else if(isOperator(input)){
                 operator = input;
-                newState = 'operator';
+                state = 'operator';
             }
             else if(input==='=') {
-                newState = 'result';
+                state = 'result';
             }
             else if(input==='.') {
                 left = '0' + input;
-                newState = 'leftDec';
+                state = 'leftDec';
             }
             break;
 
 
         case 'resultDec':
             if(isDigit(input)){
-                newState = 'resultDec';
+                state = 'resultDec';
             }
             else if(isOperator(input)){
                 operator = input;
-                newState = 'operator';
+                state = 'operator';
             }
             else if(input==='=') {
-                newState = 'result';
+                state = 'result';
             }
             else if(input==='.') {
-                newState = 'resultDec';
+                state = 'resultDec';
             }
 
             break;
@@ -179,18 +194,15 @@ function updateCalculation(input){
         case 'left':
             if(isDigit(input)){
                 left = stripLeadingZeros(left + input);
-                newState = 'left';
+                state = 'left';
             }   
             else if (isOperator(input)) {
                 operator = input;
-                newState = 'operator';
+                state = 'operator';
             } 
-            else if(input==='=') {
-                newState = 'left';
-            }
             else if(input==='.'){
                 left = left + input;
-                newState = 'leftDec';
+                state = 'leftDec';
             }
 
             break;
@@ -198,82 +210,89 @@ function updateCalculation(input){
         case 'leftDec':
             if(isDigit(input)){
                 left = left + input;
-                newState = 'leftDec';
+                state = 'leftDec';
             }   
             else if (isOperator(input)) {
                 operator = input;
-                newState = 'operator';
+                state = 'operator';
             } 
-            else if(input==='=') {
-                newState = 'leftDec';
-            }
-            else if(input==='.'){
-                newState = 'leftDec';
-            }
+
 
             break;            
 
         case 'operator':
             if(isDigit(input)){
                 right = input;
-                newState = 'right';
+                state = 'right';
             }   
-            else if (isOperator(input)) {
+            else if (isOperator(input)&&(!isSign(input))) {
                 operator = input;
-                newState = 'operator';
+                state = 'operator';
             }
-            else if(input==='=') {
-                newState = 'operator';
+            else if (isSign(input)) {
+                operator = operator+input;
+                state = 'sign';
             }
             else if(input==='.') {
                 right = '0' + input;
-                newState = 'rightDec';
+                state = 'rightDec';
             }
             break;
+
+        case 'sign':
+            if(isDigit(input)){
+                right = input;
+                state = 'right';
+            }
+            else if (isSign(input)){
+                // operator variable now also stores sign
+                // this case is handled separately in operate()
+                operator = operator[0] + input;
+                state = 'sign';
+            }
+            else if(input==='.'){
+                right = '0' + input;
+                state = 'rightDec';
+            }
+            break;   
 
         case 'right':
             if(isDigit(input)){
                 right = stripLeadingZeros(right + input);
-                newState = 'right';
+                state = 'right';
             }   
-            else if (isOperator(input)) {
-                newState = 'right';
-            } 
             else if(input==='=') {
                 ({state, left, operator, right} = calculatorEquals());
-                newState = state;
+                state = state;
             }
             else if(input==='.') {
                 right = right + input;
-                newState = 'rightDec';
+                state = 'rightDec';
             }
             break;
 
         case 'rightDec':
             if(isDigit(input)){
                 right = right + input;
-                newState = 'rightDec';
+                state = 'rightDec';
             }   
             else if (isOperator(input)) {
-                newState = 'right';
+                state = 'right';
             } 
             else if(input==='=') {
                 ({state, left, operator, right} = calculatorEquals());
-                newState = state;
-            }
-            else if(input==='.') {
-                newState = 'rightDec';
+                state = state;
             }
             break;
 
 
+
         default:
-            console.log('invalid mode/debug!');
             break;
 
     }
 
-    return {state: newState, left, operator, right};
+    return {state: state, left, operator, right};
 }
 
 function isModified(newCalculator,oldCalculator){
@@ -290,44 +309,37 @@ function isModified(newCalculator,oldCalculator){
     String to MultisignThree conversion
 */
 
-function stringToCalculation(str){
-    // Look for operator starting from the right
-    console.log(`in stringToCalculation str:${str}`);
-    const operatorChars = ['+','-','|','*','/'];
-    const indexList = operatorChars.map(char => str.lastIndexOf(char));
-    const operatorInd = Math.max(...indexList);
-    const operator = str[operatorInd];
-    // Right number
-    const rightNum = new MultisignThree(Number(str.slice(operatorInd+1)),1);
-    console.log(`in stringToCalculation. rightNum.mag: ${rightNum.mag} rightNum.sign: ${rightNum.sign}`);
-    // Left number 
-    let leftStr = str.slice(0,operatorInd);
-    let leftNum;
-    if (!['-','|'].includes(leftStr[0])){
-        leftNum = new MultisignThree(Number(leftStr),1);
-    } else {
-        const leftMag = Number(str.slice(1,operatorInd));
-        switch (leftStr[0]) {
-            case '-':
-                leftNum = new MultisignThree(leftMag,2);
-                break;
-            case '|':
-                leftNum = new MultisignThree(leftMag,3);
-                break;
-            default:
-                console.log('String to MultisignThree conversion failed');
-                break;
+function stringToCalculation(leftStr,operatorStr,rightStr){
+   
+    let a;
+    let b;
+    let op;
+
+    a = strToMultisignThree(leftStr);
+
+    let sign;
+    b = strToMultisignThree(rightStr);
+    if (operatorStr.length===2){
+        sign = operatorStr[1];
+        operatorStr = operatorStr[0];
+        if (sign==='-'){
+            b.sign = 2;
+        } 
+        else if (sign==='|'){
+            b.sign = 3;
         }
+    } else if (operatorStr.length>2) {
     }
-    console.log(`in stringToCalculation. leftNum.mag: ${leftNum.mag} leftNum.sign: ${leftNum.sign}`);
-    return {a: leftNum, b: rightNum, op: operator};
+    op = operatorStr;
+
+
+    // Look for operator starting from the right
+     return {a, b, op};
 }
 
 function resultToStr(num){
     let resultStr;
-    console.log(`in resultToStr`);
-    console.log(`magnitude ${num.mag}`);
-    console.log(`sign ${num.sign}`);
+
     switch (num.sign){
         case 0:
             resultStr = '0';
@@ -342,26 +354,24 @@ function resultToStr(num){
             resultStr = "|"+String(num.mag);
             break;
         default:
-            console.log('result to string conversion failed');
             break;
     }
-    console.log(`result str ${resultStr}`);
     return resultStr;
 }
 
 function strToMultisignThree(str){
     let num;
     if (!['-','|'].includes(str[0])){
-            num = new MultisignThree(Number(str),'1');
+            num = new MultisignThree(Number(str),1);
     } 
     else {
         let mag = Number(str.slice(1));
         switch (str[0]) {
             case '-':
-                num = new MultisignThree(mag,'2');
+                num = new MultisignThree(mag,2);
                 break;
             case '|':
-                num = new MultisignThree(mag, '3');
+                num = new MultisignThree(mag, 3);
                 break;
             default:
                 break;
@@ -390,14 +400,14 @@ function multisignThreeToStr(num){
 
 function calculatorEquals() {
     let {state, left, operator, right} = calculator;
-    let {a, b, op} = {...stringToCalculation(left+operator+right)};
+    // parse the string on the display and turn it into multisignthree numbers
+    let {a, b, op} = {...stringToCalculation(left,operator,right)};
     if (op === '/' && b.mag === 0) {
         alert('div by zero!');
         clearCalculation();
         state = 'init';
     }
     else {
-        console.log('doing calculation');
         left = resultToStr(operate(a, b, op));
         operator = '';
         right = '';
@@ -407,8 +417,7 @@ function calculatorEquals() {
             state = 'resultDec';
         }
     }
-    console.log('calculatorEquals log:')
-    console.log({state, left, operator, right});
+
     return {state, left, operator, right};
 }
 
@@ -431,7 +440,6 @@ function undo(){
 */
 
 function updateDisplay(){
-    console.log(`in updateDisplay()`)
     let truncDec = 4;
     if (calculator.state==='resultDec'){
         // extract number from signed result
@@ -440,7 +448,6 @@ function updateDisplay(){
         calculator.left = multisignThreeToStr(new MultisignThree(magTrunc,Number(num.sign)));
         
     }
-    console.log(`in updateDisplay(), calculator.left:${calculator.left}`);
     return display.innerText = calculator.left +
     calculator.operator +
     calculator.right;
@@ -478,6 +485,7 @@ for (const button of buttons){
             calculator = newCalculator;
             calculatorLog.push({...calculator});
         }
+
         updateDisplay();
     });
 }

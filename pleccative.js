@@ -1,3 +1,6 @@
+// follows Aliaga-Rojas et al.
+// 'The Multisign Algebra: A Generalization of the Sign Concept'
+
 export class MultisignThree {
 
     constructor(mag, sign) {
@@ -51,10 +54,13 @@ export class MultisignThree {
 
     inverse(){
         let newMag = 1.0/this.mag;
-        let newSign = 1 + ((1-this.sign)%3);
+        let newSign = 3+2-this.sign; // from Corollary 3.46 of Aliaga-Rojas et al.
         return new MultisignThree(
             newMag,
             newSign
         );
     }
 }
+
+export const minusOne = new MultisignThree(1,2);
+export const plecOne = new MultisignThree(1,3); 
