@@ -9,6 +9,7 @@ function operate(a,b,operator){
     console.log(`in operate. a.mag: ${a.mag} a.sign: ${a.sign}`);
     console.log(`in operate. b.mag: ${b.mag} b.sign: ${b.sign}`)
     let result;
+    
     switch (operator) {
         case "+":
             result = a.add(b);
@@ -43,6 +44,10 @@ function isOperator(input) {
     return ['+', '-', '|', '*', '/'].includes(input);
 }
 
+function isSign(input){
+    return ['-', '|'].includes(input);
+}
+
 function stripLeadingZeros(numStr){
     // hack to remove leading zeros, e.g.
     // "00804" -> "804"
@@ -69,6 +74,8 @@ function updateCalculation(input){
         - Right mode: ignore all operator input,
         when digit is entered, add digit to right variable
         - leftDec, rightDec: left or right 
+        - leadingSgn: sign state after init before left(Dec)Sgn
+        - left(Deg)Sgn, right(Dec)Sgn: signed version of left and right
 
     */
 
@@ -88,9 +95,9 @@ function updateCalculation(input){
     
 
     let newState = '';
-    let newCalculator = {};
     let {state, left, operator, right} = calculator;
     switch (state) {
+
         case 'init':
             if(isDigit(input)){
                 left = input;
@@ -106,8 +113,33 @@ function updateCalculation(input){
                 left = '0' + input;
                 newState = 'leftDec';
             }
-
+            // handling signs
+            else if(isSign(input)) {
+                left = input;
+                newState = 'initLeftSgn';
+            }
             break;
+
+        case 'initLeftSgn':
+            if(isDigit(input)){
+                left = left+input;
+                newState = 'leftSgn';
+            }   
+            else if (isOperator(input)) {
+                newState = 'initLeftSgn';
+            } 
+            else if(input==='=') {
+                newState = 'initLeftSgn';
+            }
+            else if(input==='.') {
+                left = left + '0' + input;
+                newState = 'leftDecSgn';
+            }
+            // reassigning the sign
+            else if(isSign(input)) {
+                left = input;
+                newState = 'initLeftSgn';
+            }            
 
         case 'result':
             if(isDigit(input)){
