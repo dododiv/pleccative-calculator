@@ -2,6 +2,8 @@
 
 #calculator {
     background-color: #033E3E;
+    min-width: 300px;
+    overflow-x: scroll;
     width: 90%;
     max-width: 400px;
     height: 480px;
